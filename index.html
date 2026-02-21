@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Fitness Quest</title>
+
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #0b0b0b;
+  color: white;
+  font-family: system-ui, sans-serif;
+  height: 100%;
+}
+
+.screen {
+  display: none;
+  height: 100vh;
+  padding: 20px;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.active {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 🔮 АБСТРАКЦИЯ */
+.abstract {
+  width: 180px;
+  height: 180px;
+  margin-bottom: 20px;
+}
+
+svg {
+  width: 100%;
+  height: 100%;
+}
+
+.blob {
+  animation: blobMove 6s infinite ease-in-out;
+  transform-origin: center;
+}
+
+@keyframes blobMove {
+  0% { transform: scale(1) rotate(0deg); }
+  50% { transform: scale(1.15) rotate(10deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.talking {
+  animation: talkPulse 0.8s infinite;
+}
+
+@keyframes talkPulse {
+  0% { filter: brightness(1); }
+  50% { filter: brightness(1.5); }
+  100% { filter: brightness(1); }
+}
+
+button {
+  background: #00e676;
+  color: #000;
+  border: none;
+  border-radius: 14px;
+  padding: 16px 26px;
+  font-size: 18px;
+  margin-top: 20px;
+}
+
+video {
+  width: 100%;
+  height: auto;
+}
+
+#camera {
+  width: 100%;
+  max-width: 320px;
+  border-radius: 12px;
+  margin-top: 10px;
+}
+
+.timer {
+  font-size: 52px;
+  margin: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<!-- SCREEN 1 -->
+<div class="screen active" id="s1">
+  <div class="abstract talking">
+    <svg viewBox="0 0 200 200">
+      <defs>
+        <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ff0080"/>
+          <stop offset="100%" stop-color="#7928ca"/>
+        </linearGradient>
+      </defs>
+      <path fill="url(#g)" class="blob"
+        d="M39,-65C51,-60,62,-51,67,-40C72,-29,72,-14,70,-1C68,12,65,25,58,35C51,45,40,52,28,57C16,62,8,65,-4,71C-16,77,-32,86,-43,81C-54,76,-60,58,-66,42C-72,26,-78,13,-77,0C-76,-13,-69,-26,-60,-37C-51,-48,-40,-57,-28,-63C-16,-69,-8,-72,3,-77C14,-82,28,-71,39,-65Z"
+        transform="translate(100 100)" />
+    </svg>
+  </div>
+  <h2>Привет!</h2>
+  <p>Пройди фитнес-квест и сожги калории</p>
+  <button onclick="go(2)">Начать</button>
+</div>
+
+<!-- SCREEN 2 -->
+<div class="screen" id="s2">
+  <div class="abstract talking">
+    <svg viewBox="0 0 200 200">
+      <use href="#"></use>
+      <circle cx="100" cy="100" r="80" fill="#00e676" opacity="0.8"/>
+    </svg>
+  </div>
+  <p>Отсканируй стартовый QR-код</p>
+  <button onclick="startScanner()">Сканировать</button>
+</div>
+
+<!-- SCANNER -->
+<div class="screen" id="scanner">
+  <h3>Наведи камеру на QR</h3>
+  <video id="camera" autoplay playsinline></video>
+</div>
+
+<!-- VIDEO -->
+<div class="screen" id="videoScreen">
+  <video id="questVideo" controls>
+    <source src="https://www.w3schools.com/html/mov_bbb.mp4" />
+  </video>
+  <button onclick="afterVideo()">Продолжить</button>
+</div>
+
+<!-- START -->
+<div class="screen" id="start">
+  <div class="abstract talking">
+    <svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="90" fill="#ff9100"/>
+    </svg>
+  </div>
+  <h2>Пора начинать</h2>
+  <button onclick="startQuest()">Старт</button>
+</div>
+
+<!-- TIMER -->
+<div class="screen" id="timer">
+  <h2>Квест идёт</h2>
+  <div class="timer" id="time">00:00</div>
+  <button onclick="finish()">Финиш (QR)</button>
+</div>
+
+<!-- RESULT -->
+<div class="screen" id="result">
+  <h2>Результат</h2>
+  <p id="resTime"></p>
+  <p id="resCal"></p>
+  <button onclick="location.reload()">Ещё раз</button>
+</div>
+
+<!-- QR LIB -->
+<script src="https://cdn.jsdelivr.net/npm/jsqr/dist/jsQR.js"></script>
+
+<script>
+let video = document.getElementById('camera');
+let stream, scanInterval;
+let startTime, timerInterval;
+
+/* NAV */
+function go(n){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s'+n).classList.add('active');
+}
+
+/* CAMERA + QR */
+async function startScanner(){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('scanner').classList.add('active');
+
+  stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+  video.srcObject = stream;
+
+  scanInterval = setInterval(scanQR, 500);
+}
+
+function scanQR(){
+  const canvas = document.createElement('canvas');
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video,0,0);
+  const img = ctx.getImageData(0,0,canvas.width,canvas.height);
+  const code = jsQR(img.data, canvas.width, canvas.height);
+
+  if(code){
+    stopCamera();
+    document.getElementById('videoScreen').classList.add('active');
+    document.getElementById('scanner').classList.remove('active');
+  }
+}
+
+function stopCamera(){
+  clearInterval(scanInterval);
+  stream.getTracks().forEach(t=>t.stop());
+}
+
+/* FLOW */
+function afterVideo(){
+  document.getElementById('videoScreen').classList.remove('active');
+  document.getElementById('start').classList.add('active');
+}
+
+function startQuest(){
+  document.getElementById('start').classList.remove('active');
+  document.getElementById('timer').classList.add('active');
+  startTime = Date.now();
+  timerInterval = setInterval(updateTime,1000);
+}
+
+function updateTime(){
+  let s = Math.floor((Date.now()-startTime)/1000);
+  document.getElementById('time').innerText =
+    String(Math.floor(s/60)).padStart(2,'0') + ':' +
+    String(s%60).padStart(2,'0');
+}
+
+function finish(){
+  clearInterval(timerInterval);
+  let sec = Math.floor((Date.now()-startTime)/1000);
+  let cal = Math.floor(sec/60*10);
+  document.getElementById('timer').classList.remove('active');
+  document.getElementById('result').classList.add('active');
+  document.getElementById('resTime').innerText = 'Время: '+sec+' сек';
+  document.getElementById('resCal').innerText = 'Калории: '+cal;
+}
+</script>
+
+</body>
+</html>
